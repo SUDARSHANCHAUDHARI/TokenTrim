@@ -57,6 +57,13 @@ class Helpers(unittest.TestCase):
             p = tc.save_full("full text ✓", d, "sess1")
             self.assertTrue(p.startswith(os.path.join(d, "sess1")))
             self.assertEqual(Path(p).read_text(encoding="utf-8"), "full text ✓")
+            self.assertEqual(Path(p).stat().st_mode & 0o777, 0o600)
+
+    def test_save_full_session_id_stays_inside_root(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = tc.save_full("x", d, "../../etc")
+            self.assertEqual(Path(p).parent, Path(d) / "______etc")
+            self.assertEqual(tc.safe_name(None), "no-session")
 
     def test_limit_from_env(self):
         old = os.environ.get("TOKENTRIM_LIMIT")

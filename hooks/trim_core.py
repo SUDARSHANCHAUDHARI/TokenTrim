@@ -26,13 +26,19 @@ def opted_out(command):
     return OPT_OUT in (command or "")
 
 
+def safe_name(session_id):
+    """A session id usable as one path component: no separators, no `..`."""
+    return re.sub(r"[^A-Za-z0-9_-]", "_", session_id or "") or "no-session"
+
+
 def save_full(text, root, session_id):
     """Write the full result to <root>/<session>/<time>-<hash>.log and return the path."""
-    folder = Path(root).expanduser() / (session_id or "no-session")
-    folder.mkdir(parents=True, exist_ok=True)
+    folder = Path(root).expanduser() / safe_name(session_id)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     digest = hashlib.sha1(text.encode("utf-8", "replace")).hexdigest()[:10]
     path = folder / f"{time.strftime('%Y%m%d-%H%M%S')}-{digest}.log"
     path.write_text(text, encoding="utf-8", errors="replace")
+    path.chmod(0o600)  # command output can hold secrets
     return str(path)
 
 

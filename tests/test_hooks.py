@@ -145,6 +145,25 @@ class CheckpointHook(unittest.TestCase):
                                      "transcript_path": "/nope.jsonl"}, self.data)
         self.assertEqual((p.returncode, p.stdout), (0, ""))
 
+    def test_prompt_list_lines_do_not_count_as_files(self):
+        rows = [{"type": "user", "message": {"content": "do this:\n- step one\n## not a heading\n- step two"}},
+                {"type": "assistant", "message": {"content": [
+                    {"type": "tool_use", "id": "a", "name": "Edit", "input": {"file_path": "/r/a|b`<x>.ts"}}]}}]
+        self.transcript.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+        self.precompact()
+        md = Path(self.data) / "checkpoints" / "s9.md"
+        self.assertIn("- /r/a\\|b\\`\\<x\\>.ts", md.read_text())
+        self.assertEqual(md.stat().st_mode & 0o777, 0o600)
+        p, _ = run("checkpoint.py", {"hook_event_name": "SessionStart", "source": "compact", "session_id": "s9"},
+                   self.data)
+        self.assertIn("Files touched: 1", p.stdout)
+        self.assertIn("Open task: do this:", p.stdout)
+
+    def test_session_id_cannot_leave_data_dir(self):
+        run("checkpoint.py", {"hook_event_name": "PreCompact", "session_id": "../../escape",
+                              "transcript_path": str(self.transcript)}, self.data)
+        self.assertEqual([f.name for f in (Path(self.data) / "checkpoints").iterdir()], ["______escape.md"])
+
 
 class HooksJson(unittest.TestCase):
     def test_parses_and_points_at_real_scripts(self):
