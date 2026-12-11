@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from trim_results import data_dir  # noqa: E402
+import trim_core  # noqa: E402
 
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 LAST_REPLIES = 3
@@ -29,6 +30,14 @@ def text_of(content):
     if isinstance(content, list):
         return "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
     return ""
+
+
+def md_escape(text):
+    """One Markdown-safe line: escape | [ ] < > & ` \\ and fold newlines."""
+    text = text.replace("\\", "\\\\")
+    for ch in "|[]<>&`":
+        text = text.replace(ch, "\\" + ch)
+    return text.replace("\r", " ").replace("\n", " ")
 
 
 def read_transcript(path):
@@ -59,19 +68,20 @@ def read_transcript(path):
 
 
 def checkpoint_path(root, session_id):
-    return Path(root).expanduser() / "checkpoints" / f"{session_id or 'no-session'}.md"
+    return Path(root).expanduser() / "checkpoints" / f"{trim_core.safe_name(session_id)}.md"
 
 
 def write_checkpoint(event, root):
     prompt, files, replies = read_transcript(event["transcript_path"])
     path = checkpoint_path(root, event.get("session_id"))
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     body = [f"# Checkpoint before compaction ({event.get('trigger', '?')}), {time.strftime('%Y-%m-%d %H:%M')}",
             "", "## Open task", "", prompt or "(no user prompt found)", "", "## Files touched", ""]
-    body += [f"- {f}" for f in files] or ["- none"]
+    body += [f"- {md_escape(f)}" for f in files] or ["- none"]
     body += ["", "## Last replies", ""]
     body += [f"> {r[:REPLY_CHARS]}".replace("\n", "\n> ") + "\n" for r in replies] or ["(none)"]
     path.write_text("\n".join(body) + "\n", encoding="utf-8")
+    path.chmod(0o600)  # holds prompts and replies
     return path
 
 
@@ -82,8 +92,11 @@ def session_start_text(event, root):
     if not path.is_file():
         return ""
     text = path.read_text(encoding="utf-8")
-    files = [l for l in text.splitlines() if l.startswith("- ") and l != "- none"]
-    task = text.split("## Open task", 1)[-1].split("##", 1)[0].strip().splitlines()
+    # The prompt sits above the file list and may contain "- " or "##" lines: split on the real headings.
+    head, _, rest = text.rpartition("\n## Files touched\n")
+    section = rest.split("\n## Last replies\n", 1)[0]
+    files = [l for l in section.splitlines() if l.startswith("- ") and l != "- none"]
+    task = head.split("## Open task", 1)[-1].strip().splitlines()
     first = task[0][:200] if task else ""
     return f"TokenTrim checkpoint from before compaction: {path}\nOpen task: {first}\nFiles touched: {len(files)}"
 
