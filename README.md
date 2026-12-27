@@ -19,13 +19,18 @@ TokenTrim reports, and you decide what to trim.
 
 ## Install
 
-Try it for one session without installing:
+```text
+/plugin marketplace add SUDARSHANCHAUDHARI/TokenTrim
+/plugin install tokentrim@tokentrim
+```
+
+Then restart Claude Code.
+
+To try it for one session from a clone, without installing:
 
 ```bash
 claude --plugin-dir /path/to/TokenTrim
 ```
-
-Or add it through a local marketplace the same way as any other plugin, then restart.
 
 ## Settings
 
