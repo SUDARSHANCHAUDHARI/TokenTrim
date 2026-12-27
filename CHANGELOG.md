@@ -1,7 +1,13 @@
 # Changelog
 
-Notable changes to TokenTrim. Versions follow [semantic versioning](https://semver.org/), and the
-version in `.claude-plugin/plugin.json` is the one a release is tagged with.
+Notable changes to TokenTrim. Versions follow [semantic versioning](https://semver.org/) and are
+the GitHub release tags. `plugin.json` has no version, so installed copies follow `main`.
+
+## [Unreleased]
+
+### Fixed
+- Installed copies now get updates: `version` is no longer pinned in the manifests, so Claude Code
+  treats every commit on `main` as a new version (#16)
 
 ## [0.1.0] — 2026-11-08
 
